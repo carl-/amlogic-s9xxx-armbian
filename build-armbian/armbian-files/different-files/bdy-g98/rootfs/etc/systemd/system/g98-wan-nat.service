@@ -1,0 +1,12 @@
+[Unit]
+Description=G98 WAN forwarding and MASQUERADE
+After=network-pre.target NetworkManager.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/g98-wan-nat.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

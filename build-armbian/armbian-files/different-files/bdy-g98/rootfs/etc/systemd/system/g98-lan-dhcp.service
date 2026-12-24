@@ -1,0 +1,14 @@
+[Unit]
+Description=G98 LAN1-8 bridge and DHCP server
+After=network-pre.target systemd-udevd.service NetworkManager.service
+Wants=network-pre.target
+
+[Service]
+Type=simple
+ExecStartPre=/usr/local/sbin/g98-lan-setup.sh
+ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file=/etc/dnsmasq-lan.conf
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
