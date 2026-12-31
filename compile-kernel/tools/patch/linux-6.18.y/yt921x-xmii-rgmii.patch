@@ -1,0 +1,62 @@
+diff --git a/drivers/net/dsa/motorcomm/chip.c b/drivers/net/dsa/motorcomm/chip.c
+index 0e93f48..cc935b4 100644
+--- a/drivers/net/dsa/motorcomm/chip.c
++++ b/drivers/net/dsa/motorcomm/chip.c
+@@ -1863,6 +1863,7 @@ yt921x_port_config(struct yt921x_priv *priv, int port, unsigned int mode,
+ 	const struct yt921x_info *info = priv->info;
+ 	struct yt921x_port *pp = &priv->ports[port];
+ 	u32 mask;
++	u32 ctrl;
+ 	int res;
+ 
+ 	if (BIT(port) & info->internal_mask) {
+@@ -1919,6 +1920,36 @@ yt921x_port_config(struct yt921x_priv *priv, int port, unsigned int mode,
+ 		 */
+ 		pp->serdes = false;
+ 
++		/* Program the xMII block for RGMII. The reset defaults do
++		 * not enable the RGMII port, so it does not provide the
++		 * RGMII RX clock needed by the MAC, even though phylink
++		 * reports the fixed link as up. Set the mode, port enable
++		 * and delays explicitly, as done by the board driver.
++		 */
++		mask = YT921X_XMII_MODE_M |
++		       YT921X_XMII_EN_MACMODE_LNKDN_SWH |
++		       YT921X_XMII_RGMII_TXC_DLY100_10_EN |
++		       YT921X_XMII_LINK | YT921X_XMII_EN |
++		       YT921X_XMII_RGMII_TX_DELAY_150PS_M |
++		       YT921X_XMII_RGMII_TX_DELAY_2NS |
++		       YT921X_XMII_RGMII_RX_DELAY_150PS_M;
++		ctrl = YT921X_XMII_MODE_RGMII |
++		       YT921X_XMII_EN_MACMODE_LNKDN_SWH |
++		       YT921X_XMII_RGMII_TXC_DLY100_10_EN |
++		       YT921X_XMII_LINK | YT921X_XMII_EN;
++		if (interface == PHY_INTERFACE_MODE_RGMII_TXID ||
++		    interface == PHY_INTERFACE_MODE_RGMII_ID)
++			ctrl |= YT921X_XMII_RGMII_TX_DELAY_2NS |
++				YT921X_XMII_RGMII_TX_DELAY_150PS(2);
++		if (interface == PHY_INTERFACE_MODE_RGMII_RXID ||
++		    interface == PHY_INTERFACE_MODE_RGMII_ID)
++			ctrl |= YT921X_XMII_RGMII_RX_DELAY_150PS(13);
++
++		res = yt921x_reg_update_bits(priv, YT921X_XMIIn(port),
++					     mask, ctrl);
++		if (res)
++			return res;
++
+ 		break;
+ 	default:
+ 		goto err;
+diff --git a/drivers/net/dsa/motorcomm/chip.h b/drivers/net/dsa/motorcomm/chip.h
+index 3ecb3a5..38d93e6 100644
+--- a/drivers/net/dsa/motorcomm/chip.h
++++ b/drivers/net/dsa/motorcomm/chip.h
+@@ -138,6 +138,8 @@ enum yt921x_speed {
+ #define   YT921X_XMII_MODE_REVRMII			YT921X_XMII_MODE(3)
+ #define   YT921X_XMII_MODE_RGMII			YT921X_XMII_MODE(4)
+ #define   YT921X_XMII_MODE_DISABLE			YT921X_XMII_MODE(5)
++#define  YT921X_XMII_EN_MACMODE_LNKDN_SWH	BIT(26)  /* MAC mode switch on link down */
++#define  YT921X_XMII_RGMII_TXC_DLY100_10_EN	BIT(20)  /* 10/100M delay enable */
+ #define  YT921X_XMII_LINK			BIT(19)  /* force link */
+ #define  YT921X_XMII_EN				BIT(18)
+ #define  YT921X_XMII_SOFT_RST			BIT(17)
