@@ -121,7 +121,7 @@ jobs:
           if [[ "${kernel_version}" == "all" ]]; then
             MATRIX='{"include":[{"kernel_version":"6.1.y"},{"kernel_version":"6.6.y"},{"kernel_version":"6.12.y"},{"kernel_version":"6.18.y"}]}'
           else
-            MATRIX='{"include":[{"kernel_version":"${kernel_version}"}]}'
+            MATRIX="$(printf '{"include":[{"kernel_version":"%s"}]}' "${kernel_version}")"
           fi
           echo "matrix=${MATRIX}" >> "${GITHUB_OUTPUT}"
 

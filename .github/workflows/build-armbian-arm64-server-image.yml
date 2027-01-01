@@ -373,7 +373,7 @@ jobs:
           if [[ "${set_release}" == "all" ]]; then
             MATRIX='{"include":[{"release":"trixie"},{"release":"bookworm"},{"release":"resolute"},{"release":"noble"}]}'
           else
-            MATRIX='{"include":[{"release":"${set_release}"}]}'
+            MATRIX="$(printf '{"include":[{"release":"%s"}]}' "${set_release}")"
           fi
           echo "matrix=${MATRIX}" >> "${GITHUB_OUTPUT}"
 
