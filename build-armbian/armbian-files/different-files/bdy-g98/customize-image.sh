@@ -29,4 +29,12 @@ systemctl enable systemd-networkd.service systemd-networkd.socket
 systemctl disable systemd-networkd-wait-online.service || true
 systemctl enable dnsmasq.service
 
+# dnsmasq binds to br0, which is created by systemd-networkd: start it afterwards.
+mkdir -p /etc/systemd/system/dnsmasq.service.d
+cat > /etc/systemd/system/dnsmasq.service.d/10-after-networkd.conf <<'EOF'
+[Unit]
+After=systemd-networkd.service
+Wants=systemd-networkd.service
+EOF
+
 mkdir -p /var/lib/misc
