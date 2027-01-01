@@ -12,7 +12,7 @@ on:
       set_release:
         description: "Select OS Release."
         required: false
-        default: "all"
+        default: "trixie"
         type: choice
         options:
           - all
@@ -311,16 +311,18 @@ on:
       kernel_repo:
         description: "Set the kernel repository."
         required: false
-        default: "ophub/kernel"
+        default: "carl-/amlogic-s9xxx-armbian"
         type: choice
         options:
+          - carl-/amlogic-s9xxx-armbian
           - ophub/kernel
       kernel_usage:
         description: "Set the tags of the stable kernel."
         required: false
-        default: "stable"
+        default: "rk3588"
         type: choice
         options:
+          - rk3588
           - stable
           - flippy
           - beta
@@ -350,6 +352,9 @@ on:
         required: false
         default: "odroidn2"
         type: string
+  push:
+    branches:
+      - bsp-image-6.12
 
 env:
   TZ: Etc/UTC
@@ -364,10 +369,11 @@ jobs:
       - name: Set build matrix based on set_release input
         id: set-matrix
         run: |
-          if [[ "${{ inputs.set_release }}" == "all" ]]; then
+          set_release="${{ inputs.set_release || 'trixie' }}"
+          if [[ "${set_release}" == "all" ]]; then
             MATRIX='{"include":[{"release":"trixie"},{"release":"bookworm"},{"release":"resolute"},{"release":"noble"}]}'
           else
-            MATRIX='{"include":[{"release":"${{ inputs.set_release }}"}]}'
+            MATRIX='{"include":[{"release":"${set_release}"}]}'
           fi
           echo "matrix=${MATRIX}" >> "${GITHUB_OUTPUT}"
 
@@ -441,7 +447,7 @@ jobs:
           df -hT ${PWD}
           git clone -q --single-branch --depth=1 --branch=main https://github.com/armbian/build.git build
           ln -sf /builder/build ${{ github.workspace }}/build
-          ln -sf /builder/build /home/runner/work/_actions/ophub/amlogic-s9xxx-armbian/main/build
+          ln -sf /builder/build /home/runner/work/_actions/carl-/amlogic-s9xxx-armbian/main/build
           echo "status=success" >> ${GITHUB_OUTPUT}
 
       - name: Compile Armbian [ ${{ matrix.release }} ]
@@ -453,7 +459,7 @@ jobs:
           docker run --rm --privileged multiarch/qemu-user-static --reset -p yes 2>/dev/null || true
 
           # Set the board name for the base Armbian image
-          config_board="${{ inputs.config_board }}"
+          config_board="${{ inputs.config_board || 'odroidn2' }}"
           [[ -z "${config_board}" ]] && config_board="odroidn2"
 
           # Compile options reference: https://docs.armbian.com/Developer-Guide_Build-Options
@@ -494,19 +500,19 @@ jobs:
           gh_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Rebuild Armbian for target boards
-        uses: ophub/amlogic-s9xxx-armbian@main
+        uses: carl-/amlogic-s9xxx-armbian@main
         if: ${{ steps.clean.outputs.status == 'success' && !cancelled() }}
         with:
           build_target: armbian
           armbian_path: build/output/images/*.img.gz
-          armbian_board: ${{ inputs.armbian_board }}
-          armbian_kernel: ${{ inputs.armbian_kernel }}
+          armbian_board: ${{ inputs.armbian_board || 'bdy-g98' }}
+          armbian_kernel: ${{ inputs.armbian_kernel || '6.12.y' }}
           auto_kernel: true
-          kernel_repo: ${{ inputs.kernel_repo }}
-          kernel_usage: ${{ inputs.kernel_usage }}
-          armbian_fstype: ${{ inputs.armbian_fstype }}
-          armbian_size: ${{ inputs.armbian_size }}
-          builder_name: ${{ inputs.builder_name }}
+          kernel_repo: ${{ inputs.kernel_repo || 'carl-/amlogic-s9xxx-armbian' }}
+          kernel_usage: ${{ inputs.kernel_usage || 'rk3588' }}
+          armbian_fstype: ${{ inputs.armbian_fstype || 'ext4' }}
+          armbian_size: ${{ inputs.armbian_size || '512/3000' }}
+          builder_name: ${{ inputs.builder_name || 'ophub' }}
 
       - name: Upload rebuilt images to Release
         uses: ophub/upload-to-releases@main

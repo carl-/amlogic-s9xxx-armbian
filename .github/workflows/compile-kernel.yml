@@ -13,15 +13,18 @@ on:
       kernel_source:
         description: "Select the kernel source"
         required: false
-        default: "ophub"
+        default: "carl-/linux-6.12.y-rockchip"
         type: choice
         options:
+          - carl-/linux-6.12.y-rockchip
+          - ophub/linux-6.12.y-rockchip
+          - unifreq/linux-6.12.y-rockchip
           - unifreq
           - ophub
       kernel_version:
         description: "Select kernel version"
         required: false
-        default: "6.18.y"
+        default: "6.12.y"
         type: choice
         options:
           - all
@@ -47,6 +50,20 @@ on:
         options:
           - all
           - dtbs
+      config_flavor:
+        description: "Select the kernel config flavor"
+        required: false
+        default: "rk3588"
+        type: choice
+        options:
+          - rk3588
+          - rk35xx
+          - stable
+      auto_patch:
+        description: "Apply kernel patches from compile-kernel/tools/patch"
+        required: false
+        default: false
+        type: boolean
       kernel_toolchain:
         description: "Select the compilation toolchain"
         required: false
@@ -78,11 +95,15 @@ on:
       kernel_sign:
         description: "Set the kernel custom signature"
         required: false
-        default: "-ophub"
+        default: "-rk3588-ophub"
         type: choice
         options:
+          - -rk3588-ophub
           - -ophub
           - -yourname
+  push:
+    branches:
+      - bsp-kernel-6.12
 
 env:
   TZ: Etc/UTC
@@ -96,10 +117,11 @@ jobs:
       - name: Set build matrix based on kernel_version input
         id: set-matrix
         run: |
-          if [[ "${{ inputs.kernel_version }}" == "all" ]]; then
+          kernel_version="${{ inputs.kernel_version || '6.12.y' }}"
+          if [[ "${kernel_version}" == "all" ]]; then
             MATRIX='{"include":[{"kernel_version":"6.1.y"},{"kernel_version":"6.6.y"},{"kernel_version":"6.12.y"},{"kernel_version":"6.18.y"}]}'
           else
-            MATRIX='{"include":[{"kernel_version":"${{ inputs.kernel_version }}"}]}'
+            MATRIX='{"include":[{"kernel_version":"${kernel_version}"}]}'
           fi
           echo "matrix=${MATRIX}" >> "${GITHUB_OUTPUT}"
 
@@ -169,7 +191,13 @@ jobs:
         id: kernelhash
         run: |
           # Get the latest source hash from the kernel repository
-          api_url="https://api.github.com/repos/${{ inputs.kernel_source }}/linux-${{ matrix.kernel_version }}/git/ref/heads/main"
+          kernel_source="${{ inputs.kernel_source || 'carl-/linux-6.12.y-rockchip' }}"
+          if [[ "${kernel_source}" == */* ]]; then
+              repo="${kernel_source}"
+          else
+              repo="${kernel_source}/linux-${{ matrix.kernel_version }}"
+          fi
+          api_url="https://api.github.com/repos/${repo}/git/ref/heads/main"
           source_hash=$(curl -fsSL -m 20 \
               -H "Accept: application/vnd.github+json" \
               -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
@@ -184,32 +212,33 @@ jobs:
         uses: actions/cache@v5
         with:
           path: /builder/ccache
-          key: kernel-${{ inputs.kernel_toolchain }}-${{ matrix.kernel_version }}-${{ env.source_hash }}
+          key: kernel-${{ inputs.kernel_toolchain || 'gcc' }}-${{ matrix.kernel_version }}-${{ env.source_hash }}
           restore-keys: |
-            kernel-${{ inputs.kernel_toolchain }}-${{ matrix.kernel_version }}-
+            kernel-${{ inputs.kernel_toolchain || 'gcc' }}-${{ matrix.kernel_version }}-
 
       - name: Compile the kernel [ ${{ matrix.kernel_version }} ]
-        uses: ophub/amlogic-s9xxx-armbian@main
+        uses: carl-/amlogic-s9xxx-armbian@main
         if: ${{ steps.disk.outputs.status == 'success' && !cancelled() }}
         with:
           build_target: kernel
-          kernel_source: ${{ inputs.kernel_source }}
+          kernel_source: ${{ inputs.kernel_source || 'carl-/linux-6.12.y-rockchip' }}
           kernel_version: ${{ matrix.kernel_version }}
-          kernel_auto: ${{ inputs.kernel_auto }}
-          delete_source: ${{ inputs.delete_source }}
-          kernel_package: ${{ inputs.kernel_package }}
-          kernel_sign: ${{ inputs.kernel_sign }}
-          kernel_toolchain: ${{ inputs.kernel_toolchain }}
-          auto_patch: true
-          ccache_clear: ${{ inputs.ccache_clear }}
+          kernel_auto: ${{ inputs.kernel_auto || true }}
+          delete_source: ${{ inputs.delete_source || true }}
+          kernel_package: ${{ inputs.kernel_package || 'all' }}
+          kernel_sign: ${{ inputs.kernel_sign || '-rk3588-ophub' }}
+          kernel_toolchain: ${{ inputs.kernel_toolchain || 'gcc' }}
+          config_flavor: ${{ inputs.config_flavor || 'rk3588' }}
+          auto_patch: ${{ inputs.auto_patch || false }}
+          ccache_clear: ${{ inputs.ccache_clear || false }}
           docker_hostpath: /builder
-          docker_image: ophub/armbian-${{ inputs.docker_image }}:arm64
+          docker_image: ophub/armbian-${{ inputs.docker_image || 'resolute' }}:arm64
 
       - name: Upload Kernel to Release
         uses: ophub/upload-to-releases@main
         if: ${{ env.PACKAGED_STATUS == 'success' && !cancelled() }}
         with:
-          tag: kernel_stable
+          tag: kernel_rk3588
           artifacts: ${{ env.PACKAGED_OUTPUTPATH }}/*
           allow_updates: true
           remove_artifacts: false
@@ -217,9 +246,6 @@ jobs:
           make_latest: false
           gh_token: ${{ secrets.GITHUB_TOKEN }}
           body: |
-            - These are Mainline LTS(Long Term Support) kernels that provide `stable` support for Armbian and OpenWrt.
-            - It works with most `Amlogic`, `Rockchip`, and `Allwinner` devices. For specific details, please refer to the instructions on the homepage of repository.
-            - Dedicated BSP kernels for other Rockchip and Allwinner devices can be downloaded from the [ophub/kernel](https://github.com/ophub/kernel) repository.
-            - 这些是主线 LTS（长期支持）内核，为 Armbian 和 OpenWrt 提供`稳定`的支持。
-            - 适用于 `amlogic`，`rockchip`，`allwinner` 的大部分设备，具体可以参考仓库首页的说明。
-            - 其他的 Rockchip 和 Allwinner 设备专用 BSP 内核可以在 [ophub/kernel](https://github.com/ophub/kernel) 仓库里下载使用。
+            - Rockchip RK3588 BSP kernel built from [carl-/linux-6.12.y-rockchip](https://github.com/carl-/linux-6.12.y-rockchip) for BDY-G98.
+            - Includes the BDY-G98 CPU regulator (vdd_cpu_big0_s0) DTS fix and the YT9215 xMII/RGMII fix.
+            - 用于 BDY-G98 的 Rockchip RK3588 BSP 6.12.y 内核。
