@@ -216,6 +216,15 @@ if [[ "${FDTFILE}" =~ ^(rk3568-nsy-g16-plus\.dtb|rk3568-nsy-g68-plus\.dtb|rk3568
     log_message "Network optimizations for ${FDTFILE} applied."
 fi
 
+# For bdy-g98(rk3588) board: the two 2.5G PCIe NICs (RTL8125/8126) may ship
+# with a blank config EEPROM, in which case the driver falls back to a random
+# MAC on every boot. Detect them from /sys/class/net and persist a stable
+# per-unit MAC in a networkd .link file on first boot.
+if [[ "${FDTFILE}" == "rk3588-bdy-g98.dtb" && -x "/etc/g98/g98-nic-mac-fix.sh" ]]; then
+    /etc/g98/g98-nic-mac-fix.sh >>"${custom_log}" 2>&1
+    log_message "G98 2.5G NIC MAC fix executed."
+fi
+
 # General System Services
 
 # Restart ssh service
