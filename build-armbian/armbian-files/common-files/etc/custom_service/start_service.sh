@@ -222,8 +222,8 @@ fi
 # via a .link file (applied by udev from the next boot on), and also sets it
 # immediately so the very first boot is covered. Units with a factory MAC are
 # left untouched.
-if [[ "${FDTFILE}" == "rk3588-bdy-g98.dtb" && -x "/usr/local/sbin/g98-nic-mac-fix.sh" ]]; then
-    /usr/local/sbin/g98-nic-mac-fix.sh >>"${custom_log}" 2>&1
+if [[ "${FDTFILE}" == "rk3588-bdy-g98.dtb" && -x "/etc/g98/g98-nic-mac-fix.sh" ]]; then
+    /etc/g98/g98-nic-mac-fix.sh >>"${custom_log}" 2>&1
     log_message "G98 2.5G NIC MAC fix executed."
 fi
 

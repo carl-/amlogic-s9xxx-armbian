@@ -141,6 +141,15 @@ jobs:
           ln -sf /builder/build /home/runner/work/_actions/carl-/amlogic-s9xxx-armbian/main/build
           echo "status=success" >> ${GITHUB_OUTPUT}
 
+      - name: Prepare BDY-G98 image customization
+        working-directory: /builder
+        if: ${{ steps.down.outputs.status == 'success' && !cancelled() }}
+        run: |
+          mkdir -p build/userpatches
+          cp "${{ github.workspace }}/build-armbian/armbian-files/different-files/bdy-g98/customize-image.sh" build/userpatches/customize-image.sh
+          chmod +x build/userpatches/customize-image.sh
+          ls -l build/userpatches/customize-image.sh
+
       - name: Compile Armbian [ ${{ matrix.release }} ]
         id: compile
         working-directory: /builder
