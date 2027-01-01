@@ -15,7 +15,7 @@ if [ -f /etc/dnsmasq.conf ] && ! grep -q '^conf-dir=/etc/dnsmasq.d' /etc/dnsmasq
 fi
 
 # BDY-G98 uses systemd-networkd; remove NetworkManager / netplan from the image.
-for pkg in network-manager network-manager-openvpn netplan.io netplan-generator python3-netplan libnetplan1; do
+for pkg in network-manager network-manager-openvpn netplan.io netplan-generator python3-netplan libnetplan1 wpasupplicant; do
     if dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q 'install ok installed'; then
         apt-get -y purge "$pkg"
     fi
